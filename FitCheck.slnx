@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FitCheckApp.Core/FitCheckApp.Core.csproj" />
+    <Project Path="src/FitCheckApp.Data/FitCheckApp.Data.csproj" />
+    <Project Path="src/FitCheckApp.Web/FitCheckApp.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FitCheckApp.Tests/FitCheckApp.Tests.csproj" />
+  </Folder>
+</Solution>

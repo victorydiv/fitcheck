@@ -1,0 +1,83 @@
+@page "/applications"
+@inject FitCheckService Svc
+
+<PageTitle>Applications · Fit Check</PageTitle>
+
+<div class="product-header">
+    <div>
+        <h1>Applications</h1>
+        <div class="muted small">
+            Every application that can be compared. Each is compared in its own category; add it to other categories' comparisons on their
+            <b>Features &amp; applications</b> tab. Candidates you're only considering: give them status <b>Evaluating</b>.
+        </div>
+    </div>
+    <span class="spacer"></span>
+    <button class="btn primary" @onclick="() => editing = ApplicationDraft.New(AppCategory.YMS)">+ Add application</button>
+</div>
+
+@if (apps is null)
+{
+    <p class="muted">Loading…</p>
+}
+else if (apps.Count == 0)
+{
+    <div class="card empty">No applications yet. Add the first with <b>+ Add application</b>.</div>
+}
+else
+{
+    <div class="toolbar">
+        <input placeholder="Find an application or vendor…" @bind="search" @bind:event="oninput" style="min-width:240px;width:auto" />
+        <select @bind="categoryFilter">
+            <option value="">All categories</option>
+            @foreach (var c in Enum.GetValues<AppCategory>().Where(c => apps.Any(a => a.Category == c)))
+            {
+                <option value="@c">@AppText.Label(c)</option>
+            }
+        </select>
+    </div>
+    <div class="card" style="padding:0">
+        <table class="tree">
+            <thead><tr><th>Application</th><th>Category</th><th>Vendor</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var a in Shown)
+                {
+                    <tr>
+                        <td>
+                            <b>@a.Name</b>
+                            @if (a.Url is { } u) { <a class="small" href="@u" target="_blank" rel="noopener" title="@u"> ↗</a> }
+                            @if (a.Description is { } d) { <div class="muted small">@d</div> }
+                        </td>
+                        <td><a href="@AppUi.CapabilitiesHref(a.Category)">@AppText.Label(a.Category)</a></td>
+                        <td>@(a.Vendor ?? "–")</td>
+                        <td><LifecycleBadge Status="a.Status" /></td>
+                        <td class="nowrap"><button class="btn sm" @onclick="() => editing = ApplicationDraft.From(a)">Edit</button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (editing is { } e)
+{
+    <ApplicationEditor Draft="e" OnClose="OnEdited" />
+}
+
+@code {
+    private List<Application>? apps;
+    private ApplicationDraft? editing;
+    private string search = "", categoryFilter = "";
+
+    private IEnumerable<Application> Shown => (apps ?? [])
+        .Where(a => categoryFilter == "" || a.Category.ToString() == categoryFilter)
+        .Where(a => search.Length == 0 || a.Name.Contains(search, StringComparison.OrdinalIgnoreCase)
+            || (a.Vendor?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false));
+
+    protected override async Task OnInitializedAsync() => apps = await Svc.GetApplicationsAsync();
+
+    private async Task OnEdited(bool changed)
+    {
+        editing = null;
+        if (changed) apps = await Svc.GetApplicationsAsync();
+    }
+}

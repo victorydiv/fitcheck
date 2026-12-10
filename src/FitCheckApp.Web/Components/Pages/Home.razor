@@ -1,0 +1,48 @@
+@page "/"
+@page "/capabilities"
+@inject FitCheckService Svc
+
+<PageTitle>Fit Check</PageTitle>
+
+<div class="product-header">
+    <div>
+        <h1>Comparisons</h1>
+        <div class="muted small">
+            Which application fits a site best? Pick a category: define the features that matter, rate each application on them, price them,
+            then run a <b>fit check</b> for a site to get a recommendation.
+        </div>
+    </div>
+</div>
+
+@if (overview is null)
+{
+    <p class="muted">Loading…</p>
+}
+else
+{
+    <div class="cap-cards">
+        @foreach (var o in overview.OrderByDescending(o => o.Features > 0).ThenBy(o => o.Category))
+        {
+            <a class="card cap-card @(o.Features == 0 ? "empty-cat" : "")" href="@AppUi.CapabilitiesHref(o.Category, o.Features == 0 ? "features" : null)">
+                <h2 style="margin:0">@AppText.Label(o.Category)</h2>
+                @if (o.Features == 0)
+                {
+                    <span class="muted small">@o.Applications application@(o.Applications == 1 ? "" : "s") · no features yet</span>
+                    <span class="small">Set up features →</span>
+                }
+                else
+                {
+                    <span class="small">@o.Features feature@(o.Features == 1 ? "" : "s") × @o.Applications application@(o.Applications == 1 ? "" : "s")</span>
+                    <span class="progress @(o.AssessedPct >= 100 ? "done" : "")" title="@o.AssessedPct% of the cells rated"><span style="width:@o.AssessedPct%"></span></span>
+                    <span class="muted small">@o.AssessedPct% rated@(o.Gaps > 0 ? $" · {o.Gaps} gap{(o.Gaps == 1 ? "" : "s")}" : "")</span>
+                }
+            </a>
+        }
+    </div>
+}
+
+@code {
+    private List<CapabilityOverview>? overview;
+
+    protected override async Task OnInitializedAsync() => overview = await Svc.GetCapabilityOverviewAsync();
+}

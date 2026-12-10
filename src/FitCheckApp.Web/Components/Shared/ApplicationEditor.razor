@@ -1,0 +1,103 @@
+@* Add or change an application: its name, category, vendor and status. *@
+@inject FitCheckService Svc
+
+<div class="modal-backdrop">
+    <div class="modal" style="max-width:560px">
+        <div class="modal-head">
+            <h2 style="margin:0">@(draft.IsNew ? "Add application" : "Edit application")</h2>
+            <span class="spacer"></span>
+            <button type="button" class="btn icon" title="Close" @onclick="() => OnClose.InvokeAsync(false)">✕</button>
+        </div>
+        <div class="modal-body">
+            @if (error is not null)
+            {
+                <div class="alert">@error</div>
+            }
+            <label class="field">Name
+                <input @bind="draft.Name" placeholder="e.g. OpenDock" maxlength="@AppRules.MaxNameLength" />
+            </label>
+            <div class="row" style="gap:.75rem;align-items:flex-start">
+                <label class="field" style="flex:1">Category
+                    <select @bind="draft.Category">
+                        @foreach (var c in Enum.GetValues<AppCategory>())
+                        {
+                            <option value="@c">@AppText.Label(c)</option>
+                        }
+                    </select>
+                </label>
+                <label class="field" style="flex:1" title="Evaluating: a candidate you're considering. Retired applications are left out of comparisons unless you ask for them.">Status
+                    <select @bind="draft.Status">
+                        @foreach (var s in Enum.GetValues<LifecycleStatus>())
+                        {
+                            <option value="@s">@AppText.Label(s)</option>
+                        }
+                    </select>
+                </label>
+            </div>
+            <label class="field">Vendor
+                <input @bind="draft.Vendor" placeholder="e.g. Kaleris" maxlength="@AppRules.MaxNameLength" />
+            </label>
+            <label class="field">Web address
+                <input @bind="draft.Url" placeholder="https://…" />
+            </label>
+            <label class="field">Description
+                <textarea rows="3" @bind="draft.Description" placeholder="What it does, how it's licensed, anything worth knowing"></textarea>
+            </label>
+        </div>
+        <div class="modal-foot">
+            @if (!draft.IsNew)
+            {
+                @if (confirmDelete)
+                {
+                    <span class="small">Delete it with its @counts.Ratings rating(s) and @counts.Prices price(s)?</span>
+                    <button type="button" class="btn danger" @onclick="DeleteAsync">Delete</button>
+                    <button type="button" class="btn" @onclick="() => confirmDelete = false">Keep</button>
+                }
+                else
+                {
+                    <button type="button" class="btn danger" @onclick="AskDeleteAsync">Delete</button>
+                }
+            }
+            <span class="spacer"></span>
+            <button type="button" class="btn" @onclick="() => OnClose.InvokeAsync(false)">Cancel</button>
+            <button type="button" class="btn primary" disabled="@saving" @onclick="SaveAsync">Save</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ApplicationDraft Draft { get; set; } = new();
+    /// <summary>Called with true when the application was saved or deleted.</summary>
+    [Parameter] public EventCallback<bool> OnClose { get; set; }
+
+    private ApplicationDraft draft = new();
+    private string? error;
+    private bool saving, confirmDelete;
+    private (int Ratings, int Prices) counts;
+
+    protected override void OnInitialized() => draft = Draft;
+
+    private async Task SaveAsync()
+    {
+        (saving, error) = (true, null);
+        try
+        {
+            await Svc.SaveApplicationAsync(draft);
+            await OnClose.InvokeAsync(true);
+        }
+        catch (InvalidOperationException ex) { error = ex.Message; }
+        finally { saving = false; }
+    }
+
+    private async Task AskDeleteAsync()
+    {
+        counts = await Svc.CountApplicationDataAsync(draft.Id);
+        confirmDelete = true;
+    }
+
+    private async Task DeleteAsync()
+    {
+        await Svc.DeleteApplicationAsync(draft.Id);
+        await OnClose.InvokeAsync(true);
+    }
+}
